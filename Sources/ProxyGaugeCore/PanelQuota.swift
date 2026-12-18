@@ -107,13 +107,13 @@ public extension AccountSummary {
     static func saved(_ accounts: [PoolAccount]) -> [AccountSummary] {
         accounts.enumerated().map { index, account in
             let state: CredentialState = switch account.availability {
-            case .available: .active
+            case .available, .ended: .active
             case .disabled: .disabled
             case .blocked: .cooldown
             case .needsSignIn: .error
             }
             let blockedUntil: Date? = if case .blocked(let until) = account.availability { until } else { nil }
-            return AccountSummary(
+            var summary = AccountSummary(
                 id: account.credentialID ?? "saved-\(index)",
                 provider: account.provider,
                 label: "",
@@ -123,6 +123,9 @@ public extension AccountSummary {
                 availability: account.availability,
                 requiresSignIn: account.availability == .needsSignIn
             )
+            summary.endsAt = account.endsAt
+            summary.hasEnded = account.hasEnded || account.availability == .ended
+            return summary
         }
     }
 }

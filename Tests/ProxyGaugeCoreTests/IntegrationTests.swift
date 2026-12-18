@@ -77,7 +77,7 @@ struct IntegrationTests {
         request.httpMethod = "DELETE"
         request.setValue("Bearer \(try IntegrationEnvironment.managementKey)", forHTTPHeaderField: "Authorization")
         if let etag { request.setValue(etag, forHTTPHeaderField: "If-Match") }
-        let (_, response) = try await URLSession.shared.data(for: request)
+        let (_, response) = try await HTTPSession.shared.data(for: request)
         #expect((response as? HTTPURLResponse)?.statusCode == 200)
     }
 

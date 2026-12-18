@@ -316,7 +316,7 @@ struct PooledCapacityTests {
 
     func fleetAccount(state: String, cooldowns: String) throws -> PoolAccount {
         let json = #"{"label":"c","provider":"claude","state":"\#(state)","cooldowns":[\#(cooldowns)],"bars":[{"id":"session_5h","percent":40}]}"#
-        return PoolAccount(fleet: try JSONDecoder.wire().decode(FleetCredential.self, from: Data(json.utf8)))
+        return PoolAccount(fleet: try JSONDecoder.wire().decode(FleetCredential.self, from: Data(json.utf8)), now: now)
     }
 
     @Test func fleetCooldownOnlyBlocksForCredentialWideCooldowns() throws {

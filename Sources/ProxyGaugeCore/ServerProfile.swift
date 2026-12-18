@@ -71,9 +71,11 @@ public enum BaseURLValidator {
         return isLocalHost(host) ? "http" : "https"
     }
 
+    private static let localNameSuffixes = [".local", ".ts.net"]
+
     public static func isLocalHost(_ host: String) -> Bool {
         let host = host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
-        if host == "localhost" || host.hasSuffix(".local") || !host.contains(".") && !host.contains(":") {
+        if host == "localhost" || localNameSuffixes.contains(where: host.hasSuffix) || !host.contains(".") && !host.contains(":") {
             return true
         }
         if host.contains(":") {

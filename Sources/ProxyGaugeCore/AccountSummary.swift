@@ -104,7 +104,7 @@ public struct AccountSummary: Sendable, Equatable, Identifiable {
             plan: QuotaMerge.plan(passive: passivePlan, active: active),
             bars: QuotaMerge.bars(passive: credential.quotaBars, active: active),
             blockedUntil: credential.activeCredentialCooldown(at: now)?.retryAt,
-            availability: PoolAccount(credential: credential, active: active, now: now).availability,
+            availability: PoolAccount.Availability(credential: credential, now: now),
             statusMessage: message?.isEmpty == false ? message : nil,
             requiresSignIn: credential.requiresSignIn,
             creditsBalance: active?.credits.flatMap { $0.currency == nil ? $0.balance : nil },
@@ -131,10 +131,12 @@ public struct AccountSummary: Sendable, Equatable, Identifiable {
             plan: credential.plan,
             bars: credential.bars.map(\.quotaBar),
             blockedUntil: credentialWide.contains { $0.until == nil } ? nil : credentialWide.compactMap(\.until).max(),
-            availability: PoolAccount(fleet: credential).availability,
+            availability: PoolAccount.Availability(fleet: credential),
             creditsBalance: credential.credits?.balance,
             modelCooldowns: active.filter { $0.scope == "model" }.map { ModelCooldown(model: $0.model ?? "", until: $0.until) }
         )
+        endsAt = credential.endsAt
+        hasEnded = credential.hasEnded
         cooldownReason = credentialWide.first?.reason
     }
 
@@ -159,7 +161,7 @@ public struct AccountSummary: Sendable, Equatable, Identifiable {
     }
 
     var poolAccount: PoolAccount {
-        PoolAccount(provider: provider, availability: availability, bars: bars)
+        PoolAccount(provider: provider, availability: availability, bars: bars, endsAt: endsAt, hasEnded: hasEnded)
     }
 
     public var cardPlan: String? {

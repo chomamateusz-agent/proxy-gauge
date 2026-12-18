@@ -62,7 +62,7 @@ public enum APIError: Error, Equatable, Sendable {
     }
 
     static func from(_ response: HTTPResponse, receivedAt: Date = Date()) -> APIError {
-        let message = ErrorBody.message(in: response.body)
+        let message = ErrorBody.message(in: response)
         switch response.statusCode {
         case 401: return .unauthorized(message)
         case 403: return IPBanNotice(message).map { .ipBanned(retryAt: $0.retryAt(from: receivedAt)) } ?? .forbidden(message)
@@ -104,14 +104,27 @@ enum GoDuration {
 }
 
 struct ErrorBody: Decodable {
+    private static let snippetLimit = 200
+    private static let snippetMediaTypes: Set<String> = ["application/json", "text/plain"]
+
     var error: String?
     var message: String?
 
-    static func message(in data: Data) -> String? {
-        guard let body = try? JSONDecoder().decode(ErrorBody.self, from: data) else {
-            let text = String(decoding: data.prefix(200), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-            return text.isEmpty ? nil : text
+    static func message(in response: HTTPResponse) -> String? {
+        if let body = try? JSONDecoder().decode(ErrorBody.self, from: response.body) {
+            return (body.message ?? body.error).flatMap(printable)
         }
-        return body.message ?? body.error
+        guard isReadableText(response.header("Content-Type")) else { return nil }
+        return printable(String(decoding: response.body.prefix(snippetLimit), as: UTF8.self))
+    }
+
+    private static func isReadableText(_ contentType: String?) -> Bool {
+        guard let mediaType = contentType?.split(separator: ";").first?.trimmingCharacters(in: .whitespaces).lowercased() else { return false }
+        return snippetMediaTypes.contains(mediaType) || mediaType.hasSuffix("+json")
+    }
+
+    private static func printable(_ text: String) -> String? {
+        let words = text.unicodeScalars.split { CharacterSet.controlCharacters.contains($0) || $0.properties.isWhitespace }
+        return words.isEmpty ? nil : words.map(String.init).joined(separator: " ")
     }
 }

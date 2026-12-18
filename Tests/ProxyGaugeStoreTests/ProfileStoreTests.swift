@@ -182,6 +182,24 @@ struct ProfileStoreTests {
         store.saveSnapshot(older)
         #expect(store.snapshot(for: newer.serverID) == newer)
     }
+
+    @Test func concurrentSavesNeverLetAnOlderSnapshotWin() async {
+        let store = ProfileStore(defaults: isolatedDefaults())
+        for _ in 0..<50 {
+            let newest = snapshot()
+            let contenders = [newest] + (1...15).map { secondsEarlier in
+                var older = newest
+                older.generatedAt = newest.generatedAt.addingTimeInterval(-Double(secondsEarlier))
+                return older
+            }
+            await withTaskGroup(of: Void.self) { group in
+                for contender in contenders.shuffled() {
+                    group.addTask { store.saveSnapshot(contender) }
+                }
+            }
+            #expect(store.snapshot(for: newest.serverID) == newest)
+        }
+    }
 }
 
 @Suite("Server connection")
