@@ -179,15 +179,17 @@ public final class ProfileStore: SnapshotCache, @unchecked Sendable {
     }
 
     public func saveSnapshot(_ snapshot: HeadroomSnapshot, authGeneration generation: Int) {
-        let serverID = snapshot.serverID
-        guard generation == authGeneration(for: serverID) else { return }
-        if let current = storedSnapshot(for: serverID), current.authGeneration == generation, current.snapshot.generatedAt > snapshot.generatedAt {
-            return
+        lock.withLock {
+            let serverID = snapshot.serverID
+            guard generation == authGeneration(for: serverID) else { return }
+            if let current = storedSnapshot(for: serverID), current.authGeneration == generation, current.snapshot.generatedAt > snapshot.generatedAt {
+                return
+            }
+            guard let data = try? JSONEncoder.wire().encode(StoredSnapshot(authGeneration: generation, snapshot: snapshot)) else { return }
+            defaults.set(data, forKey: Self.snapshotKeyPrefix + serverID.uuidString)
+            defaults.removeObject(forKey: Self.previousSnapshotKeyPrefix + serverID.uuidString)
+            defaults.removeObject(forKey: Self.legacySnapshotKey)
         }
-        guard let data = try? JSONEncoder.wire().encode(StoredSnapshot(authGeneration: generation, snapshot: snapshot)) else { return }
-        defaults.set(data, forKey: Self.snapshotKeyPrefix + serverID.uuidString)
-        defaults.removeObject(forKey: Self.previousSnapshotKeyPrefix + serverID.uuidString)
-        defaults.removeObject(forKey: Self.legacySnapshotKey)
     }
 
     private func storedSnapshot(for serverID: UUID) -> StoredSnapshot? {
