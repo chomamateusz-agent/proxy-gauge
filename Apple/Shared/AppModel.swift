@@ -99,6 +99,7 @@ final class AppModel {
         self.store = store
         self.secrets = secrets
         providerRefresh = ActiveRefreshCoordinator(store: store)
+        HTTPSession.discardLegacyResponseCache()
         store.discardPreviousActiveQuotas()
         let loaded = store.load()
         settings = loaded
