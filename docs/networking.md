@@ -21,9 +21,11 @@ The widget extension needs the same keys because it fetches the default server's
 ## Mitigations
 
 - The app only ever connects to addresses the user entered. It has no other network destinations.
-- An address typed without a scheme gets `https://` for fully qualified names and `http://` only for local hosts (loopback, private and Tailscale IP ranges, `.local`, unqualified names). Addresses with a user name or password are rejected, so nothing but the key in the Keychain is used for authentication.
-- The server editor warns when an address uses plain HTTP and the host is not on a private network (loopback, RFC 1918, link-local, CGNAT/Tailscale `100.64.0.0/10`, `.local`, or unqualified names), because the key would travel unencrypted.
+- An address typed without a scheme gets `https://` for fully qualified names and `http://` only for local hosts (loopback, private and Tailscale IP ranges, `.local`, Tailscale MagicDNS `.ts.net` names, unqualified names). Addresses with a user name or password are rejected, so nothing but the key in the Keychain is used for authentication.
+- The server editor warns when an address uses plain HTTP and the host is not on a private network (loopback, RFC 1918, link-local, CGNAT/Tailscale `100.64.0.0/10`, `.local`, Tailscale MagicDNS `.ts.net` names, or unqualified names), because the key would travel unencrypted.
 - HTTPS is used whenever the user enters an `https://` address; certificate validation is never disabled.
+- All requests share one ephemeral URL session without a response cache, cookie store or credential store, so neither keys nor API responses are written to disk. Redirects are never followed, so a key is never forwarded to another address; a redirect shows up as an error.
+- Error messages quote the server's text only for JSON and plain-text responses, with control characters removed; HTML pages and untyped bodies are never shown.
 
 ## Local network permission (iOS)
 
