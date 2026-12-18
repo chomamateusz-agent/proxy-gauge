@@ -304,13 +304,14 @@ struct BaseURLValidatorTests {
     @Test func trimsSlashAndKeepsExplicitScheme() throws {
         #expect(try BaseURLValidator.normalize(" 192.168.1.5:8317/ ").get().absoluteString == "http://192.168.1.5:8317")
         #expect(try BaseURLValidator.normalize("https://proxy.example.com/cpa/").get().absoluteString == "https://proxy.example.com/cpa")
-        #expect(try BaseURLValidator.normalize("http://host.tailnet.ts.net:8317").get().absoluteString == "http://host.tailnet.ts.net:8317")
+        #expect(try BaseURLValidator.normalize("https://host.tailnet.ts.net:8317").get().absoluteString == "https://host.tailnet.ts.net:8317")
     }
 
     @Test(arguments: [
         ("proxy.example.com", "https://proxy.example.com"),
         ("proxy.example.com:8443/cpa", "https://proxy.example.com:8443/cpa"),
-        ("host.tailnet.ts.net:8317", "https://host.tailnet.ts.net:8317"),
+        ("proxy-ts.net:8317", "https://proxy-ts.net:8317"),
+        ("host.tailnet.ts.net:8317", "http://host.tailnet.ts.net:8317"),
         ("192.168.1.10:8317", "http://192.168.1.10:8317"),
         ("100.101.102.103:8317", "http://100.101.102.103:8317"),
         ("localhost:8317", "http://localhost:8317"),
@@ -335,15 +336,17 @@ struct BaseURLValidatorTests {
 
     @Test(arguments: [
         ("localhost", true), ("mac-mini.local", true), ("nas", true), ("10.0.0.2", true), ("172.20.1.1", true),
-        ("192.168.0.10", true), ("100.101.102.103", true), ("::1", true), ("8.8.8.8", false), ("host.tailnet.ts.net", false)
+        ("192.168.0.10", true), ("100.101.102.103", true), ("::1", true), ("8.8.8.8", false),
+        ("host.tailnet.ts.net", true), ("HOST.TAILNET.TS.NET", true), ("evil-ts.net", false), ("ts.net", false), ("ts.net.example.com", false)
     ])
     func classifiesLocalHosts(host: String, local: Bool) {
         #expect(BaseURLValidator.isLocalHost(host) == local)
     }
 
     @Test func flagsPlainHTTPOutsideLocalNetwork() {
-        #expect(ServerProfile(name: "a", baseURL: URL(string: "http://host.tailnet.ts.net:8317")!, authMode: .management).usesPlainHTTPOutsideLocalNetwork)
+        #expect(ServerProfile(name: "a", baseURL: URL(string: "http://proxy.example.com:8317")!, authMode: .management).usesPlainHTTPOutsideLocalNetwork)
         #expect(!ServerProfile(name: "b", baseURL: URL(string: "http://192.168.1.2:8317")!, authMode: .management).usesPlainHTTPOutsideLocalNetwork)
+        #expect(!ServerProfile(name: "d", baseURL: URL(string: "http://host.tailnet.ts.net:8317")!, authMode: .management).usesPlainHTTPOutsideLocalNetwork)
         #expect(!ServerProfile(name: "c", baseURL: URL(string: "https://proxy.example.com")!, authMode: .management).usesPlainHTTPOutsideLocalNetwork)
     }
 }
