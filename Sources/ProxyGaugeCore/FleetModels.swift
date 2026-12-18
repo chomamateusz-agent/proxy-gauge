@@ -131,10 +131,33 @@ public struct FleetCredential: Decodable, Sendable, Equatable, Identifiable {
     public var bars: [FleetBar]
     public var credits: FleetCredits?
     public var cooldowns: [FleetCooldown]
+    public var endsAt: Date?
+    public var endState: String?
+
+    enum CodingKeys: String, CodingKey {
+        case label, provider, plan, state, bars, credits, cooldowns
+        case endsAt = "ends_at"
+        case endState = "end_state"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        label = try container.decode(String.self, forKey: .label)
+        provider = try container.decode(String.self, forKey: .provider)
+        plan = try container.decodeIfPresent(String.self, forKey: .plan)
+        state = try container.decode(String.self, forKey: .state)
+        bars = try container.decode([FleetBar].self, forKey: .bars)
+        credits = try container.decodeIfPresent(FleetCredits.self, forKey: .credits)
+        cooldowns = try container.decode([FleetCooldown].self, forKey: .cooldowns)
+        endsAt = container.lenientDate(.endsAt)
+        endState = container.lenientString(.endState)
+    }
 
     public var id: String { provider + "/" + label }
 
     public var credentialState: CredentialState { CredentialState(wireValue: state) }
+
+    public var hasEnded: Bool { endState == "ended" }
 }
 
 public struct FleetSummaryBar: Decodable, Sendable, Equatable {
