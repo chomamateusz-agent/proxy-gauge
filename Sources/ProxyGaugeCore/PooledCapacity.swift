@@ -6,6 +6,7 @@ public struct PoolAccount: Codable, Sendable, Equatable, Hashable {
         case disabled
         case blocked(until: Date?)
         case needsSignIn
+        case ended
 
         public init(state: CredentialState, requiresSignIn: Bool, credentialCooldownEnds: [Date?]) {
             if state == .disabled {
@@ -17,6 +18,22 @@ public struct PoolAccount: Codable, Sendable, Equatable, Hashable {
             } else {
                 self = .available
             }
+        }
+
+        init(credential: Credential, now: Date) {
+            self.init(
+                state: credential.state(at: now),
+                requiresSignIn: credential.requiresSignIn,
+                credentialCooldownEnds: credential.activeCooldowns(at: now).filter(\.isCredentialWide).map(\.retryAt)
+            )
+        }
+
+        init(fleet credential: FleetCredential) {
+            self.init(
+                state: credential.credentialState,
+                requiresSignIn: false,
+                credentialCooldownEnds: credential.cooldowns.filter { $0.scope != "model" }.map(\.until)
+            )
         }
     }
 
@@ -40,21 +57,42 @@ public struct PoolAccount: Codable, Sendable, Equatable, Hashable {
     public var availability: Availability
     public var bars: [QuotaBar]
     public var credentialID: String?
+    public var endsAt: Date?
+    public var hasEnded: Bool
 
-    public init(provider: String, availability: Availability, bars: [QuotaBar], credentialID: String? = nil) {
+    enum CodingKeys: String, CodingKey {
+        case provider, availability, bars, credentialID, endsAt, hasEnded
+    }
+
+    public init(provider: String, availability: Availability, bars: [QuotaBar], credentialID: String? = nil, endsAt: Date? = nil, hasEnded: Bool = false) {
         self.provider = provider
         self.availability = availability
         self.bars = bars
         self.credentialID = credentialID
+        self.endsAt = endsAt
+        self.hasEnded = hasEnded
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        provider = try container.decode(String.self, forKey: .provider)
+        availability = try container.decode(Availability.self, forKey: .availability)
+        bars = try container.decode([QuotaBar].self, forKey: .bars)
+        credentialID = try container.decodeIfPresent(String.self, forKey: .credentialID)
+        endsAt = try container.decodeIfPresent(Date.self, forKey: .endsAt)
+        hasEnded = try container.decodeIfPresent(Bool.self, forKey: .hasEnded) ?? false
     }
 
     public init(credential: Credential, active: ActiveQuota? = nil, now: Date) {
-        let availability = Availability(
-            state: credential.state(at: now),
-            requiresSignIn: credential.requiresSignIn,
-            credentialCooldownEnds: credential.activeCooldowns(at: now).filter(\.isCredentialWide).map(\.retryAt)
+        self.init(
+            provider: credential.provider,
+            availability: Availability(credential: credential, now: now),
+            bars: QuotaMerge.bars(passive: credential.quotaBars, active: active),
+            credentialID: credential.stableID,
+            endsAt: credential.endsAt,
+            hasEnded: credential.hasEnded
         )
-        self.init(provider: credential.provider, availability: availability, bars: QuotaMerge.bars(passive: credential.quotaBars, active: active), credentialID: credential.stableID)
+        if hasEnded(at: now) { availability = .ended }
     }
 
     func applying(_ active: ActiveQuota?) -> PoolAccount {
@@ -63,13 +101,15 @@ public struct PoolAccount: Codable, Sendable, Equatable, Hashable {
         return updated
     }
 
-    public init(fleet credential: FleetCredential) {
-        let availability = Availability(
-            state: credential.credentialState,
-            requiresSignIn: false,
-            credentialCooldownEnds: credential.cooldowns.filter { $0.scope != "model" }.map(\.until)
+    public init(fleet credential: FleetCredential, now: Date) {
+        self.init(
+            provider: credential.provider,
+            availability: Availability(fleet: credential),
+            bars: credential.bars.map(\.quotaBar),
+            endsAt: credential.endsAt,
+            hasEnded: credential.hasEnded
         )
-        self.init(provider: credential.provider, availability: availability, bars: credential.bars.map(\.quotaBar))
+        if hasEnded(at: now) { availability = .ended }
     }
 
     enum Contribution: Equatable {
@@ -79,7 +119,11 @@ public struct PoolAccount: Codable, Sendable, Equatable, Hashable {
         case leftOut
     }
 
-    var countsTowardCapacity: Bool { availability != .disabled }
+    public func hasEnded(at now: Date) -> Bool {
+        availability == .ended || hasEnded || endsAt.map { $0 <= now } == true
+    }
+
+    var countsTowardCapacity: Bool { availability != .disabled && availability != .ended }
 
     public func block(for barID: String?, at now: Date) -> Block? {
         guard countsTowardCapacity else { return nil }
@@ -104,7 +148,7 @@ public struct PoolAccount: Codable, Sendable, Equatable, Hashable {
         switch availability {
         case .needsSignIn: Block(until: nil, reason: .signIn)
         case .blocked(let until) where until.map { $0 > now } ?? true: Block(until: until, reason: .cooldown)
-        case .available, .disabled, .blocked: nil
+        case .available, .disabled, .ended, .blocked: nil
         }
     }
 
@@ -281,7 +325,7 @@ public struct ProviderPool: Codable, Sendable, Equatable, Hashable, Identifiable
 
 public enum PooledCapacity {
     public static func pools(_ accounts: [PoolAccount], now: Date) -> [ProviderPool] {
-        Dictionary(grouping: accounts, by: \.provider)
+        Dictionary(grouping: accounts.filter { !$0.hasEnded(at: now) }, by: \.provider)
             .map { provider, members in pool(provider, members: members, now: now) }
             .sorted { ProviderCatalog.sortKey($0.provider) < ProviderCatalog.sortKey($1.provider) }
     }

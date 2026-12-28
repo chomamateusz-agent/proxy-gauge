@@ -64,6 +64,44 @@ struct SignalQuotaParserTests {
         #expect(bar?.usedPercent == nil)
         #expect(bar?.headroomPercent == nil)
     }
+
+    @Test(arguments: [
+        ("1794650400", Date(timeIntervalSince1970: 1_794_650_400)),
+        ("1794650400.5", Date(timeIntervalSince1970: 1_794_650_400.5)),
+        ("1794650400000", Date(timeIntervalSince1970: 1_794_650_400)),
+        (" 1000000000 ", Date(timeIntervalSince1970: 1e9)),
+        ("100000000000", Date(timeIntervalSince1970: 1e11)),
+        ("2026-11-14T12:00:00Z", date("2026-11-14T12:00:00Z"))
+    ])
+    func resetTimesReadEpochSecondsMillisecondsAndISODates(raw: String, expected: Date) {
+        #expect(SignalQuotaParser.resetDate(raw) == expected)
+    }
+
+    @Test(arguments: ["3600", "0", "-1794650400", "999999999", "100000000001", "nan", "inf", "", "soon"])
+    func implausibleResetTimesAreRejected(raw: String) {
+        #expect(SignalQuotaParser.resetDate(raw) == nil)
+    }
+
+    @Test func aDurationSentAsTheResetTimeDoesNotMakeTheWindowLookFree() throws {
+        let observation = QuotaObservation(signals: [
+            "Anthropic-Ratelimit-Unified-5h-Utilization": "0.9",
+            "Anthropic-Ratelimit-Unified-5h-Reset": "3600"
+        ], observedAt: sampled)
+        let bar = try #require(SignalQuotaParser.bars(provider: "claude", observations: [observation]).first)
+        #expect(bar.resetsAt == nil)
+        #expect(bar.remainingPercent(at: sampled) == 10)
+    }
+
+    @Test func codexFallsBackToTheRelativeResetWhenTheResetTimeIsImplausible() throws {
+        let observation = QuotaObservation(signals: [
+            "X-Codex-Primary-Used-Percent": "40",
+            "X-Codex-Primary-Window-Minutes": "300",
+            "X-Codex-Primary-Reset-At": "3600",
+            "X-Codex-Primary-Reset-After-Seconds": "1200"
+        ], observedAt: sampled)
+        let bar = try #require(SignalQuotaParser.bars(provider: "codex", observations: [observation]).first)
+        #expect(bar.resetsAt == sampled.addingTimeInterval(1200))
+    }
 }
 
 @Suite("Headroom")

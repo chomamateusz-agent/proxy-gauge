@@ -109,7 +109,7 @@ actor DemoServer {
         case .apiCall:
             return apiCall(request.body, now: now)
         case .unknown:
-            return HTTPResponse(statusCode: 404, body: Data("404 page not found".utf8))
+            return HTTPResponse(statusCode: 404, headers: ["Content-Type": "text/plain"], body: Data("404 page not found".utf8))
         }
     }
 

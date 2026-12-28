@@ -313,9 +313,16 @@ public enum SignalQuotaParser {
 
     public static func resetDate(_ raw: String?) -> Date? {
         guard let text = raw?.trimmingCharacters(in: .whitespaces), !text.isEmpty else { return nil }
-        if let seconds = Double(text), seconds > 0, seconds.isFinite {
-            return Date(timeIntervalSince1970: seconds)
+        if let value = Double(text) {
+            return epochDate(value)
         }
         return WireDate.parse(text)
+    }
+
+    private static let plausibleEpochSeconds: ClosedRange<Double> = 1e9...1e11
+
+    private static func epochDate(_ value: Double) -> Date? {
+        let seconds = value > plausibleEpochSeconds.upperBound ? value / 1000 : value
+        return plausibleEpochSeconds.contains(seconds) ? Date(timeIntervalSince1970: seconds) : nil
     }
 }

@@ -146,7 +146,7 @@ public struct ProviderOverview: Sendable, Equatable, Identifiable {
     public var id: String { pool.provider }
 
     public init(pool: ProviderPool, accounts allAccounts: [AccountSummary], now: Date) {
-        let accounts = AccountSummary.board(allAccounts.filter { $0.provider == pool.provider })
+        let accounts = AccountSummary.board(allAccounts.filter { $0.provider == pool.provider && !$0.hasEnded(at: now) })
         let barIDs = pool.windows.map(\.barID)
         self.pool = pool
         stateCounts = CredentialState.allCases.compactMap { state in

@@ -50,11 +50,41 @@ public protocol HTTPTransport: Sendable {
     func send(_ request: HTTPRequest) async throws -> HTTPResponse
 }
 
+public enum HTTPSession {
+    public static let shared = URLSession(configuration: configuration, delegate: RedirectRefusal(), delegateQueue: nil)
+
+    static var configuration: URLSessionConfiguration {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        configuration.urlCredentialStorage = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        return configuration
+    }
+
+    public static func discardLegacyResponseCache() {
+        URLCache.shared.removeAllCachedResponses()
+    }
+}
+
+final class RedirectRefusal: NSObject, URLSessionTaskDelegate, Sendable {
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
+    }
+}
+
 public struct URLSessionTransport: HTTPTransport {
     private let session: URLSession
     private let timeout: TimeInterval
 
-    public init(session: URLSession = .shared, timeout: TimeInterval = 20) {
+    public init(session: URLSession = HTTPSession.shared, timeout: TimeInterval = 20) {
         self.session = session
         self.timeout = timeout
     }

@@ -15,7 +15,7 @@ final class StubTransport: HTTPTransport, @unchecked Sendable {
     convenience init(routes: [String: HTTPResponse]) {
         self.init { request in
             let key = "\(request.method.rawValue) \(request.url.path())"
-            return routes[key] ?? HTTPResponse(statusCode: 404, body: Data("404 page not found".utf8))
+            return routes[key] ?? HTTPResponse(statusCode: 404, headers: ["Content-Type": "text/plain"], body: Data("404 page not found".utf8))
         }
     }
 

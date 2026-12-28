@@ -6,6 +6,10 @@ import WidgetKit
 
 @main
 struct ProxyGaugeWidgets: WidgetBundle {
+    init() {
+        HTTPSession.discardLegacyResponseCache()
+    }
+
     var body: some Widget {
         HeadroomWidget()
         PooledCapacityWidget()

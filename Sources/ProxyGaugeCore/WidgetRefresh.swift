@@ -40,9 +40,9 @@ public enum WidgetRefreshPolicy {
 
     public static func entryDates(for snapshot: HeadroomSnapshot?, from now: Date, interval: TimeInterval = interval) -> [Date] {
         let end = now.addingTimeInterval(interval)
-        let growth = Set((snapshot?.poolAccounts ?? []).flatMap(\.growthDates)).filter { $0 > now && $0 < end }
+        let changes = Set((snapshot?.poolAccounts ?? []).flatMap(\.redrawDates)).filter { $0 > now && $0 < end }
         let staleness = (snapshot.map { [staleAt($0.generatedAt, interval: interval)] } ?? []).filter { $0 > now }
-        return [now] + growth.sorted().prefix(maximumEntriesPerTimeline - 2) + staleness
+        return [now] + changes.sorted().prefix(maximumEntriesPerTimeline - 2) + staleness
     }
 
     public static func staleAt(_ sampledAt: Date, interval: TimeInterval = interval) -> Date {
@@ -67,9 +67,10 @@ public enum WidgetRefreshPolicy {
 }
 
 private extension PoolAccount {
-    var growthDates: [Date] {
+    var redrawDates: [Date] {
         var dates = bars.compactMap(\.resetsAt)
         if case .blocked(let until?) = availability { dates.append(until) }
+        if let endsAt { dates.append(endsAt) }
         return dates
     }
 }

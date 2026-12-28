@@ -32,8 +32,8 @@ public enum HeadroomCalculator {
     }
 
     public static func fromFleet(_ limits: FleetLimits, now: Date) -> [ProviderHeadroom] {
-        let fromCredentials = fromPoolAccounts(limits.credentials.map(PoolAccount.init(fleet:)), now: now)
-        let covered = Set(fromCredentials.map(\.provider))
+        let fromCredentials = fromPoolAccounts(limits.credentials.map { PoolAccount(fleet: $0, now: now) }, now: now)
+        let covered = Set(limits.credentials.map(\.provider))
         let summaryOnly = limits.summary.keys.filter { !covered.contains($0) }.map { name in
             fromFleetSummary(name, summary: limits.summary[name], now: now)
         }
@@ -41,7 +41,7 @@ public enum HeadroomCalculator {
     }
 
     public static func fromPoolAccounts(_ accounts: [PoolAccount], now: Date) -> [ProviderHeadroom] {
-        Dictionary(grouping: accounts, by: \.provider).map { provider, members in
+        Dictionary(grouping: accounts.filter { !$0.hasEnded(at: now) }, by: \.provider).map { provider, members in
             let usable = members.filter { $0.isUsable(at: now) }
             let considered = usable.isEmpty ? members.filter(\.countsTowardCapacity) : usable
             var headroom = makeHeadroom(provider, accountBars: considered.map(\.bars), usable: usable.count, total: members.count, now: now)

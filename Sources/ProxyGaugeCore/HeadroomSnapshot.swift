@@ -45,7 +45,7 @@ public struct HeadroomSnapshot: Codable, Sendable, Equatable {
             generatedAt: generatedAt ?? now,
             source: limits == nil ? .unavailable : .fleetLimits,
             providers: limits.map { HeadroomCalculator.fromFleet($0, now: now) } ?? [],
-            poolAccounts: limits?.credentials.map(PoolAccount.init(fleet:)) ?? []
+            poolAccounts: limits?.credentials.map { PoolAccount(fleet: $0, now: now) } ?? []
         )
     }
 
@@ -73,7 +73,7 @@ public struct HeadroomSnapshot: Codable, Sendable, Equatable {
 
     public func headroom(at now: Date) -> [ProviderHeadroom] {
         let recomputed = HeadroomCalculator.fromPoolAccounts(poolAccounts, now: now)
-        let covered = Set(recomputed.map(\.provider))
+        let covered = Set(poolAccounts.map(\.provider))
         return (recomputed + providers.filter { !covered.contains($0.provider) }).sortedForDisplay()
     }
 

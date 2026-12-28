@@ -152,7 +152,7 @@ struct AccountSummaryDetailTests {
         """
         let credential = try JSONDecoder.wire().decode(FleetCredential.self, from: Data(json.utf8))
         let summary = AccountSummary(fleet: credential, now: now)
-        #expect(summary.availability == PoolAccount(fleet: credential).availability)
+        #expect(summary.availability == PoolAccount(fleet: credential, now: now).availability)
         #expect(summary.blockedUntil == nil)
         #expect(summary.block(at: now) == PoolAccount.Block(until: nil, reason: .cooldown))
 
@@ -169,7 +169,7 @@ struct AccountSummaryDetailTests {
         """
         let credential = try JSONDecoder.wire().decode(FleetCredential.self, from: Data(json.utf8))
         #expect(AccountSummary(fleet: credential, now: now).block(at: now) == nil)
-        #expect(PoolAccount(fleet: credential).availability == .available)
+        #expect(PoolAccount(fleet: credential, now: now).availability == .available)
     }
 }
 
