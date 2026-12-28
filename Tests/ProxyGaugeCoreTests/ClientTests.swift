@@ -311,7 +311,7 @@ struct BaseURLValidatorTests {
         ("proxy.example.com", "https://proxy.example.com"),
         ("proxy.example.com:8443/cpa", "https://proxy.example.com:8443/cpa"),
         ("proxy-ts.net:8317", "https://proxy-ts.net:8317"),
-        ("host.tailnet.ts.net:8317", "http://host.tailnet.ts.net:8317"),
+        ("host.tailnet.ts.net:8317", "https://host.tailnet.ts.net:8317"),
         ("192.168.1.10:8317", "http://192.168.1.10:8317"),
         ("100.101.102.103:8317", "http://100.101.102.103:8317"),
         ("localhost:8317", "http://localhost:8317"),
@@ -337,7 +337,7 @@ struct BaseURLValidatorTests {
     @Test(arguments: [
         ("localhost", true), ("mac-mini.local", true), ("nas", true), ("10.0.0.2", true), ("172.20.1.1", true),
         ("192.168.0.10", true), ("100.101.102.103", true), ("::1", true), ("8.8.8.8", false),
-        ("host.tailnet.ts.net", true), ("HOST.TAILNET.TS.NET", true), ("evil-ts.net", false), ("ts.net", false), ("ts.net.example.com", false)
+        ("host.tailnet.ts.net", false), ("HOST.TAILNET.TS.NET", false), ("evil-ts.net", false), ("ts.net", false), ("ts.net.example.com", false)
     ])
     func classifiesLocalHosts(host: String, local: Bool) {
         #expect(BaseURLValidator.isLocalHost(host) == local)
@@ -346,7 +346,7 @@ struct BaseURLValidatorTests {
     @Test func flagsPlainHTTPOutsideLocalNetwork() {
         #expect(ServerProfile(name: "a", baseURL: URL(string: "http://proxy.example.com:8317")!, authMode: .management).usesPlainHTTPOutsideLocalNetwork)
         #expect(!ServerProfile(name: "b", baseURL: URL(string: "http://192.168.1.2:8317")!, authMode: .management).usesPlainHTTPOutsideLocalNetwork)
-        #expect(!ServerProfile(name: "d", baseURL: URL(string: "http://host.tailnet.ts.net:8317")!, authMode: .management).usesPlainHTTPOutsideLocalNetwork)
+        #expect(ServerProfile(name: "d", baseURL: URL(string: "http://host.tailnet.ts.net:8317")!, authMode: .management).usesPlainHTTPOutsideLocalNetwork)
         #expect(!ServerProfile(name: "c", baseURL: URL(string: "https://proxy.example.com")!, authMode: .management).usesPlainHTTPOutsideLocalNetwork)
     }
 }
